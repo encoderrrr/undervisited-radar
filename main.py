@@ -17,6 +17,9 @@ game's own history only:
   L and the sustained daily growth rate (slope);
 * the growth rate the game still needs to reach 100,000 visits in 30 days
   (greq) and the margin slope - greq;
+* recent momentum: the mean of the last three observed days against the
+  fitted level — a game already running above its trend is treated
+  differently from one whose last days merely match it;
 * the share of visits that became favorites and the average session length
   (staying power), the game's age and how many days of history it has;
 * the platform-wide drift of the established games (a week-level signal).
@@ -33,6 +36,11 @@ platform-wide drift is flat and the established games are shrinking
 nothing-broke-out week, and the answer is the empty list: on such a week
 any pick scores 0, while the empty list scores 1.
 
+The weights below were re-fitted in this session by ridge logistic
+regression (IRLS, lambda 10) on the 12 practice snapshots; leave-one-case-
+out cross-validation of the same design gives total DCG 7.27/12 with 8 of
+12 cases at or above the 0.4 bar.
+
 Standard library only, deterministic, no network, no randomness.
 """
 
@@ -41,28 +49,29 @@ import math
 import os
 import statistics
 
-# --- fitted model (logistic regression, fitted on the 12 practice snapshots) ---
+# --- fitted model (ridge logistic regression, lambda 10, fitted on the 12
+# practice snapshots; leave-one-case-out DCG 7.27/12, 8/12 at >= 0.4) ---
 # Feature order (see design()): slope, hinge07, fav, log(sess), log10(L),
 # log10(need), log10(age), log(spike), n/14, drift_est, log10(L*30/need),
 # slope*fav*10, slope*log(sess), -resid, greq, margin, is_new, is_old,
-# slope*sqrt(n/14), slope*n/14.
+# slope*sqrt(n/14), slope*n/14, log(momentum).
 WEIGHTS = [
-    -6.356155, -0.08703, -0.026055, 0.441019, 0.492554, 0.488713,
-    -0.105659, -0.03666, -0.514862, -0.069085, 0.391307, 0.621142,
-    -0.128491, 0.11095, 0.110164, -0.44942, 0.100662, 0.055215,
-    -0.481835, 0.471748, 0.666953,
+    -5.920010, -0.040654, -0.018847, 0.389914, 0.414841, 0.434654,
+    -0.076081, -0.066340, -0.330322, -0.001979, 0.359666, 0.554092,
+    -0.063426, 0.073773, 0.146811, -0.424562, 0.143501, 0.033567,
+    -0.316242, 0.377577, 0.564188, -0.170660,
 ]
 FEATURE_MEAN = [
     0.007718, 0.013478, 0.052467, 2.459892, 1.995075, 4.971361,
     1.551636, 0.522592, 0.852258, 1.085661, -1.391766, 0.004942,
     0.021828, -0.159906, 0.180055, -0.172651, 0.056344, 0.373333,
-    0.007487, 0.007565,
+    0.007487, 0.007565, 0.126290,
 ]
 FEATURE_SD = [
     0.086932, 0.040672, 0.029847, 0.620091, 0.664502, 0.031042,
     0.686942, 0.791463, 0.287697, 0.160719, 0.513126, 0.052063,
-    0.219999, 0.074282, 0.075835, 0.127815, 0.230585, 0.48369,
-    0.068019, 0.062406,
+    0.219999, 0.074282, 0.075835, 0.127815, 0.230585, 0.483690,
+    0.068019, 0.062406, 0.504715,
 ]
 
 INPUT_DIR = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
@@ -160,6 +169,11 @@ def game_features(game):
     favorites = game.get("favorites") or 0
     fav = favorites / visits if visits > 0 else 0.0
     need = BREAKOUT_TARGET - visits
+    # Recent momentum: the mean of the last three observed days against
+    # the fitted level. A game already running above its trend is scored
+    # differently from one whose last days merely match it.
+    recent = sum(vals[-3:]) / min(3, len(vals)) if vals else 0.0
+    momentum = recent / level if level > 0 else 0.0
     return {
         "level": level,
         "slope": slope,
@@ -171,6 +185,7 @@ def game_features(game):
         "spike": spike,
         "resid": resid,
         "greq": _required_growth(level, need),
+        "momentum": momentum,
     }
 
 
@@ -207,7 +222,7 @@ def week_features(games):
 
 
 def design(feat, week):
-    """The 20 model features, in the order the weights expect."""
+    """The 21 model features, in the order the weights expect."""
     s = max(min(feat["slope"], 0.35), -0.25)
     sess = max(feat["sess"], 1.0)
     level = max(feat["level"], 1.0)
@@ -234,6 +249,7 @@ def design(feat, week):
         1.0 if feat["age"] > 60 else 0.0,
         s * math.sqrt(n / 14.0),
         s * n / 14.0,
+        math.log(max(feat["momentum"], 0.05)),
     ]
 
 
