@@ -281,6 +281,9 @@ def rank_snapshot(snapshot):
     # answer empty, since any pick scores 0 there.
     if week["slope_all"] < GATE_SLOPE_ALL and week["drift_est"] < GATE_DRIFT_EST:
         return []
+    if not scored:
+        # No eligible game in this snapshot: nothing can break out.
+        return []
     # How many to list: the expected number of breakouts this week.
     # At least one once the week has passed the nothing-week gate: an
     # empty list scores 0 on any week where games broke out, while a
