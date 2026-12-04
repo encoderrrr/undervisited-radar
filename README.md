@@ -40,6 +40,9 @@ history only:
 * **Required growth.** The daily growth rate the game still needs to reach
   100,000 visits in 30 days, and the margin between its sustained growth
   and that requirement.
+* **Recent momentum.** The mean of the last three observed days against the
+  fitted level — a game whose last days already run above its trend is
+  likelier to keep climbing.
 * **Staying power.** The share of visits that became favorites and the
   average session length — the signals that growth will last.
 * **Age and history.** How old the game is and how many days of history it
@@ -64,9 +67,11 @@ Local grade on the kit's 13 public examples (`grade-local`, process
 driver): **76 of 100 points, 10 of 13 cases passed** — the brief's example
 and 9 of the 12 practice snapshots, including all three nothing-broke-out
 weeks (answered with the empty list). The three misses are quiet weeks
-(p01 0.30, p02 0.20, p06 0.29), where only 2–7 games broke out and several
+(p01 0.23, p02 0.20, p06 0.31), where only 2–7 games broke out and several
 of them were flat at the snapshot and took off only inside the 30 days
-after it, which nothing in the snapshot shows.
+after it, which nothing in the snapshot shows. Leave-one-case-out
+cross-validation of the same design gives total DCG 7.27/12, 8 of 12 cases
+at or above the 0.4 bar.
 
 ## License
 
